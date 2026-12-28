@@ -1,0 +1,44 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:finbro}",
+            "name": "Debug finbro-check",
+            "target": "finbro-check",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug finbro-check"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:finbro}",
+            "name": "Release finbro-check",
+            "target": "finbro-check",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release finbro-check"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:finbro}",
+            "name": "Debug finbro",
+            "target": "finbro",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug finbro"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:finbro}",
+            "name": "Release finbro",
+            "target": "finbro",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release finbro"
+        }
+    ]
+}

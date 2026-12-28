@@ -1,0 +1,42 @@
+# finbro
+
+A macOS desktop widget showing net worth, credit card spending, account balances, and brokerage and IRA holdings.
+
+## Build and run
+
+Needs macOS 14 or later and Apple's Command Line Tools. Full Xcode isn't required.
+
+    scripts/build-app.sh
+    open dist/finbro.app
+
+To try it with sample data, choose "Preview with sample data" on first launch.
+
+## Connect accounts
+
+1. Create a [Plaid](https://dashboard.plaid.com) account and apply for the free Trial plan (10 connections).
+2. In finbro's Settings, enter your client ID and **production** secret.
+3. **Chase:** choose "Add bank or card" and select every account, including the brokerage.
+4. **Schwab IRA:** choose "Add brokerage or IRA". Plaid says Schwab access can take up to 5 business days to be enabled.
+
+Disconnecting doesn't give back a Trial connection, so avoid repeated linking. Use Reconnect when a login expires.
+
+## Where data lives
+
+- Plaid keys and access tokens: macOS Keychain, entry `local.finbro`.
+- Balances and transactions: `~/Library/Application Support/finbro/ledger.json`, readable only by your macOS user but not separately encrypted.
+- finbro talks only to Plaid. You enter bank passwords in the browser, never in finbro.
+
+macOS may ask for Keychain access again after a rebuild, because the app isn't signed with a developer certificate.
+
+## How numbers are calculated
+
+- Net worth is cash, investments and other accounts, minus cards and loans. All amounts are treated as US dollars.
+- Card spending includes pending purchases and subtracts refunds. Card payments and transfers don't count.
+- The net worth trend starts when you connect, and restarts when you add or remove an account.
+- finbro checks Plaid hourly, but Plaid itself typically gets new bank data only a few times a day at most.
+
+## Development
+
+    swift run finbro-check               # checks, using made-up data only
+    swift run finbro --demo              # run with sample data
+    swift run finbro --render <folder>   # save each tab as a PNG
