@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makePanel() {
-        panel = WidgetPanel(contentRect: NSRect(x: 0, y: 0, width: 350, height: 500),
+        panel = WidgetPanel(contentRect: NSRect(origin: .zero, size: widgetSize),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.contentView = NSHostingView(rootView: WidgetView(model: model))
         panel.isOpaque = false
@@ -48,8 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         setOnTop(UserDefaults.standard.bool(forKey: "onTop"))
-        if !panel.setFrameUsingName("widget"), let s = NSScreen.main?.visibleFrame {
-            panel.setFrameTopLeftPoint(NSPoint(x: s.maxX - 370, y: s.maxY - 20))
+        if panel.setFrameUsingName("widget") {
+            // The saved frame may be from a version with a different size. Keep its top-right corner.
+            let f = panel.frame
+            panel.setFrame(NSRect(x: f.maxX - widgetSize.width, y: f.maxY - widgetSize.height,
+                                  width: widgetSize.width, height: widgetSize.height), display: false)
+        } else if let s = NSScreen.main?.visibleFrame {
+            panel.setFrameTopLeftPoint(NSPoint(x: s.maxX - widgetSize.width - 20, y: s.maxY - 20))
         }
         panel.setFrameAutosaveName("widget")
         panel.orderFrontRegardless()
@@ -111,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel(demo: true)
     for look in [NSAppearance.Name.aqua, .darkAqua] {
         for tab in Tab.allCases {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 350, height: 500), styleMask: .borderless, backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: NSRect(origin: .zero, size: widgetSize), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: look)
             let v = NSHostingView(rootView: WidgetView(model: model, tab: tab))
             w.contentView = v

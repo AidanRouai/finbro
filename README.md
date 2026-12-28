@@ -1,6 +1,6 @@
 # finbro
 
-A macOS desktop widget showing net worth, credit card spending, account balances, and brokerage and IRA holdings.
+A macOS desktop widget showing net worth, credit card spending, account balances, and brokerage and IRA holdings, and when you can afford your goals.
 
 ## Build and run
 
@@ -33,6 +33,8 @@ macOS may ask for Keychain access again after a rebuild, because the app isn't s
 - Net worth is cash, investments and other accounts, minus cards and loans. All amounts are treated as US dollars.
 - Card spending includes pending purchases and subtracts refunds. Card payments and transfers don't count.
 - The net worth trend starts when you connect, and restarts when you add or remove an account.
+- Weekly investment change compares each holding's price with the recorded day nearest to a week ago, for the shares you hold now. Deposits and trades don't count as gains. Plaid only gives current prices, so finbro records its own from the day you connect.
+- Goals are paid for in order from cash minus card balances minus your reserve. Investments aren't included. Monthly saving is the average net change across cash and card accounts over up to three full months, unless you enter your own.
 - finbro checks Plaid hourly, but Plaid itself typically gets new bank data only a few times a day at most.
 
 ## Development

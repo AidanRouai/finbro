@@ -39,6 +39,25 @@ extension Ledger {
         }
         l.transactions.append(Txn(id: "p", accountID: "c1", date: Day.string(now), name: "Card payment", amount: -900, category: "LOAN_PAYMENTS"))
 
+        for back in 0...6 {
+            let start = Day.monthStart(now, offset: -back)
+            for (n, day, name, amount, category) in [(1, 0, "Payroll", -1950.0, "INCOME"), (2, 1, "Rent", 1400, "RENT_AND_UTILITIES"),
+                                                     (3, 14, "Payroll", -1950, "INCOME")] {
+                let date = Day.string(Day.calendar.date(byAdding: .day, value: day, to: start)!)
+                if date <= Day.string(now) {
+                    l.transactions.append(Txn(id: "m\(back)-\(n)", accountID: "d1", date: date, name: name, amount: amount, category: category))
+                }
+            }
+        }
+        let weekAgo = Day.string(Day.calendar.date(byAdding: .day, value: -7, to: now)!)
+        for (h, move) in zip(l.holdings.filter { !$0.isCash }, [0.018, -0.032, 0.016, -0.004]) {
+            l.prices.append(PricePoint(date: weekAgo, holdingID: h.id, accountID: h.accountID,
+                                       price: h.value / h.quantity / (1 + move), quantity: h.quantity))
+        }
+        l.reserve = 10000
+        l.goals = [Goal(id: "g1", name: "New laptop", cost: 1600), Goal(id: "g2", name: "Japan trip", cost: 4500),
+                   Goal(id: "g3", name: "Car down payment", cost: 8000)]
+
         let ids = l.accounts.map(\.id).sorted(), net = Summary.netWorth(l.accounts)
         for back in stride(from: 60, through: 0, by: -1) {
             let day = Day.calendar.date(byAdding: .day, value: -back, to: now)!

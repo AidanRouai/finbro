@@ -152,6 +152,64 @@ do {
     check(l.duplicates(of: "new") == ["old"], "relinking replaces the old connection but not a different login")
 }
 
+print("Weekly change")
+do {
+    let now = Day.date("2026-03-15")!
+    var l = Ledger()
+    l.items = [Item(id: "i", institution: "S")]
+    func sync(_ day: String, _ quantity: Double, _ value: Double) {
+        var u = ItemUpdate()
+        u.accounts = [Account(id: "ira", itemID: "i", name: "IRA", type: "investment")]
+        u.holdings = [Holding(accountID: "ira", securityID: "x", ticker: "X", name: "X", quantity: quantity, value: value),
+                      Holding(accountID: "ira", securityID: "cash", name: "Cash", quantity: 50, value: 50, isCash: true)]
+        l.apply(u, to: "i", now: Day.date(day)!)
+    }
+    func change() -> Change? { l.weekChange(of: l.holdings[0], now: now) }
+    sync("2026-03-15", 10, 1000)
+    check(change() == nil, "nothing to compare on the first day")
+    l.prices = []
+    sync("2026-01-01", 10, 500); sync("2026-03-06", 10, 700); sync("2026-03-08", 10, 1000); sync("2026-03-13", 10, 1050); sync("2026-03-15", 20, 2200)
+    check(change() == Change(amount: 200, base: 2000, since: "2026-03-08"), "buying more shares isn't counted as a gain")
+    check(l.weekChange(accountIDs: ["ira"], now: now)?.percent == 0.1, "account change leaves out cash")
+    check(!l.prices.contains { $0.date == "2026-01-01" }, "old prices are dropped")
+    sync("2026-03-15", 100, 1010)
+    check(change() == nil, "a stock split isn't shown as a loss")
+    sync("2026-03-15", 10, 600)
+    check(change()?.amount == -400, "a real drop is still shown")
+    l.remove(itemID: "i")
+    check(l.prices.isEmpty, "disconnecting removes price history")
+}
+
+print("Goals")
+do {
+    let now = Day.date("2026-03-15")!
+    var l = Ledger()
+    l.accounts = [Account(id: "cash", itemID: "i", name: "Checking", type: "depository", current: 5000),
+                  Account(id: "card", itemID: "i", name: "Card", type: "credit", current: 1000),
+                  Account(id: "inv", itemID: "i", name: "IRA", type: "investment", current: 90000)]
+    l.reserve = 2000
+    l.goals = [Goal(id: "a", name: "A", cost: 1500), Goal(id: "b", name: "B", cost: 1500)]
+    var p = Plan(l, now: now)
+    check(p.available == 2000 && p.monthly == nil, "available is cash minus cards and reserve, without investments")
+    check(p.forecasts.map(\.when) == [.now, .notAtThisPace] && p.forecasts[1].saved == 500, "goals share one pot in order")
+    l.transactions = [
+        Txn(id: "0", accountID: "cash", date: "2026-01-01", name: "Pay", amount: -3000),
+        Txn(id: "1", accountID: "cash", date: "2026-02-01", name: "Pay", amount: -3000),
+        Txn(id: "2", accountID: "card", date: "2026-02-05", name: "Shop", amount: 1000),
+        Txn(id: "3", accountID: "cash", date: "2026-02-20", name: "Card payment", amount: 800),
+        Txn(id: "4", accountID: "card", date: "2026-02-20", name: "Payment", amount: -800),
+        Txn(id: "5", accountID: "cash", date: "2026-03-02", name: "This month", amount: 9999)]
+    p = Plan(l, now: now)
+    check(p.estimate == 2500, "savings estimate uses full months and card payments cancel out")
+    l.monthlySaving = 1000
+    p = Plan(l, now: now)
+    check(p.forecasts[1].when == .on(Day.date("2026-04-15")!), "forecast uses your own savings figure")
+    l.monthlySaving = 0
+    check(Plan(l, now: now).forecasts[1].when == .notAtThisPace, "no date when nothing is being saved")
+    check(["$1,200.50", "15k", " 900 "].map(parseDollars) == [1200.5, 15000, 900], "reads typed amounts")
+    check(["", "k", "-5", "abc", "1.2.3"].allSatisfy { parseDollars($0) == nil }, "rejects amounts that aren't valid")
+}
+
 print("Storage")
 do {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("finbro-check-\(UUID().uuidString)")
@@ -162,6 +220,10 @@ do {
     check(file.load().transactions == demo.transactions && file.load().accounts == demo.accounts, "saves and reloads")
     let mode = try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int
     check(mode == 0o600, "only you can read the file")
+    var old = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as! [String: Any]
+    for key in ["prices", "goals", "reserve", "monthlySaving"] { old[key] = nil }
+    try JSONSerialization.data(withJSONObject: old).write(to: file.url)
+    check(file.load().accounts == demo.accounts && file.load().goals.isEmpty, "loads data saved by the previous version")
     try Data("junk".utf8).write(to: file.url)
     check(file.load().items.isEmpty, "an unreadable file doesn't crash")
     check(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.hasPrefix("ledger-unreadable") }, "an unreadable file is kept")

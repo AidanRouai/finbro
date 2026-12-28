@@ -159,7 +159,30 @@ public struct Ledger: Codable, Equatable, Sendable {
     public var snapshots: [Snapshot] = []
     /// Random ID that Plaid requires. Deliberately not a name or email.
     public var userID = UUID().uuidString
+    public var prices: [PricePoint] = []
+    /// In priority order.
+    public var goals: [Goal] = []
+    /// Cash to leave untouched when working out what's affordable.
+    public var reserve = 0.0
+    /// Overrides the estimate worked out from transactions.
+    public var monthlySaving: Double?
     public init() {}
+
+    /// Fields missing from files saved by older versions keep their defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = try c.decode([Item].self, forKey: .items)
+        accounts = try c.decode([Account].self, forKey: .accounts)
+        transactions = try c.decode([Txn].self, forKey: .transactions)
+        holdings = try c.decode([Holding].self, forKey: .holdings)
+        bills = try c.decode([CardBill].self, forKey: .bills)
+        snapshots = try c.decode([Snapshot].self, forKey: .snapshots)
+        userID = try c.decode(String.self, forKey: .userID)
+        prices = try c.decodeIfPresent([PricePoint].self, forKey: .prices) ?? []
+        goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
+        reserve = try c.decodeIfPresent(Double.self, forKey: .reserve) ?? 0
+        monthlySaving = try c.decodeIfPresent(Double.self, forKey: .monthlySaving)
+    }
 
     public mutating func apply(_ u: ItemUpdate, to itemID: String, now: Date = Date()) {
         guard let i = items.firstIndex(where: { $0.id == itemID }) else { return }
@@ -185,9 +208,11 @@ public struct Ledger: Codable, Equatable, Sendable {
         if let h = u.holdings {
             holdings.removeAll { mine.contains($0.accountID) }
             holdings += h
+            recordPrices(h, on: Day.string(now))
         } else {
             holdings.removeAll { gone.contains($0.accountID) }
         }
+        prices.removeAll { gone.contains($0.accountID) }
         if let b = u.bills {
             bills.removeAll { mine.contains($0.accountID) }
             bills += b
@@ -203,6 +228,7 @@ public struct Ledger: Codable, Equatable, Sendable {
         transactions.removeAll { ids.contains($0.accountID) }
         holdings.removeAll { ids.contains($0.accountID) }
         bills.removeAll { ids.contains($0.accountID) }
+        prices.removeAll { ids.contains($0.accountID) }
     }
 
     /// Older items at the same bank sharing an account with `itemID`. Keeping both

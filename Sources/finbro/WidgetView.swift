@@ -1,7 +1,9 @@
 import FinbroCore
 import SwiftUI
 
-enum Tab: String, CaseIterable { case overview = "Overview", cards = "Cards", accounts = "Accounts", invest = "Invest" }
+enum Tab: String, CaseIterable { case overview = "Overview", cards = "Cards", accounts = "Accounts", invest = "Invest", goals = "Goals" }
+
+let widgetSize = CGSize(width: 370, height: 500)
 
 struct WidgetView: View {
     let model: AppModel
@@ -24,6 +26,7 @@ struct WidgetView: View {
                         case .cards: Cards(model: model)
                         case .accounts: Accounts(model: model)
                         case .invest: Invest(model: model)
+                        case .goals: Goals(model: model)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,7 +36,7 @@ struct WidgetView: View {
             footer
         }
         .padding(16)
-        .frame(width: 350, height: 500)
+        .frame(width: widgetSize.width, height: widgetSize.height)
         .foregroundStyle(Color.ink)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.ink.opacity(0.12)))
@@ -374,31 +377,5 @@ struct Accounts: View {
             }
         }
         if model.ledger.accounts.isEmpty { Note("Your accounts will appear here once they've loaded.") }
-    }
-}
-
-struct Invest: View {
-    @Environment(\.hideAmounts) private var hidden
-    let model: AppModel
-    var body: some View {
-        let accounts = model.ledger.accounts.filter { $0.group == .investment }.sorted { !$0.isRetirement && $1.isRetirement }
-        if accounts.isEmpty { Note("No brokerage or IRA connected yet. Add one in Settings.") }
-        ForEach(accounts) { a in
-            Section(title: a.name, total: a.balance) {
-                let list = model.ledger.holdings.filter { $0.accountID == a.id }
-                if list.isEmpty { Note("No holdings reported for this account.") }
-                ForEach(list) { h in Row(title: h.ticker ?? h.name, detail: detail(h), value: h.value) }
-            }
-        }
-    }
-
-    private func detail(_ h: Holding) -> String {
-        if h.isCash { return "Cash" }
-        var s = h.ticker == nil ? "" : h.name
-        if let cost = h.costBasis, cost > 0 {
-            let gain = (h.value - cost) / cost
-            s += (s.isEmpty ? "" : " · ") + (gain >= 0 ? "up " : "down ") + abs(gain).formatted(.percent.precision(.fractionLength(1)))
-        }
-        return s
     }
 }

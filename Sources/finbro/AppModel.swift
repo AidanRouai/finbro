@@ -86,6 +86,13 @@ final class AppModel {
         do { try file.save(l) } catch { message = "Couldn't save your data: \(error.localizedDescription)" }
     }
 
+    /// Goals and their settings. Sample-data edits work but aren't saved.
+    func editPlan(_ change: (inout Ledger) -> Void) {
+        var l = ledger
+        change(&l)
+        if isDemo { ledger = l } else { commit(l) }
+    }
+
     // MARK: Refreshing
 
     /// Called often; does real work at most hourly. Also rolls the summary over at midnight.
