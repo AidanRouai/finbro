@@ -42,3 +42,10 @@ macOS may ask for Keychain access again after a rebuild, because the app isn't s
     swift run finbro-check               # checks, using made-up data only
     swift run finbro --demo              # run with sample data
     swift run finbro --render <folder>   # save each tab as a PNG
+
+<img width="1309" height="833" alt="Screenshot 2026-12-28 at 6 10 59 PM" src="https://github.com/user-attachments/assets/db4b4fd9-c90b-46ac-ab18-6adfa637a7ad" />
+
+
+
+
+
