@@ -57,7 +57,8 @@ public struct Summary: Equatable, Sendable {
 
         let cards = Set(l.accounts.filter { $0.group == .card }.map(\.id))
         let cardTxns = l.transactions.filter { cards.contains($0.accountID) }
-        let spending = cardTxns.filter(\.countsAsSpending)
+        let spending = l.movements(now: now).filter { cards.contains($0.txn.accountID) }
+            .compactMap { m in m.category.map { (date: m.txn.date, accountID: m.txn.accountID, amount: m.txn.amount, category: $0) } }
         let earliest = cardTxns.map(\.date).min()
 
         let today = Day.string(now)
@@ -66,9 +67,9 @@ public struct Summary: Equatable, Sendable {
         spent = current.reduce(0) { $0 + $1.amount }
         for t in current { spentByCard[t.accountID, default: 0] += t.amount }
 
-        var byCategory: [String: Double] = [:]
-        for t in current { byCategory[Self.categoryName(t.category), default: 0] += t.amount }
-        categories = byCategory.filter { $0.value > 0 }.map { Amount(label: $0.key, value: $0.value) }
+        var totals: [String: Double] = [:]
+        for t in current { totals[Self.categoryName(t.category), default: 0] += t.amount }
+        categories = totals.filter { $0.value > 0 }.map { Amount(label: $0.key, value: $0.value) }
             .sorted { ($0.value, $1.label) > ($1.value, $0.label) }
 
         let lastStart = Day.string(Day.monthStart(now, offset: -1))
@@ -101,6 +102,7 @@ public struct Summary: Equatable, Sendable {
 
     public static func categoryName(_ raw: String?) -> String {
         guard let raw, !raw.isEmpty else { return "Uncategorized" }
+        if raw == Category.notSpending { return "Not spending" }
         let words = raw.lowercased().replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: " and ", with: " & ")
         return words.prefix(1).uppercased() + words.dropFirst()
     }

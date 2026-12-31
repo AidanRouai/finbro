@@ -72,20 +72,14 @@ public struct Txn: Codable, Identifiable, Equatable, Sendable {
     /// Plaid's convention: positive is money out, negative is money in.
     public var amount: Double
     public var category: String?
+    /// Plaid's finer label, such as LOAN_PAYMENTS_CREDIT_CARD_PAYMENT.
+    public var detail: String?
     public var pending: Bool
 
     public init(id: String, accountID: String, date: String, name: String, amount: Double,
-                category: String? = nil, pending: Bool = false) {
+                category: String? = nil, detail: String? = nil, pending: Bool = false) {
         self.id = id; self.accountID = accountID; self.date = date; self.name = name
-        self.amount = amount; self.category = category; self.pending = pending
-    }
-
-    /// Paying off a card moves money but isn't spending. Refunds do count, as negative spending.
-    public var countsAsSpending: Bool {
-        switch category {
-        case "LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "INCOME": return false
-        default: return !(amount < 0 && name.lowercased().contains("payment"))
-        }
+        self.amount = amount; self.category = category; self.detail = detail; self.pending = pending
     }
 }
 
@@ -139,6 +133,8 @@ public struct ItemUpdate: Sendable {
     public var institutionID: String?
     public var accounts: [Account] = []
     public var upserts: [Txn] = []
+    /// `upserts` is the item's complete history, so anything not in it is out of date.
+    public var isFullHistory = false
     public var removedIDs: [String] = []
     public var cursor: String?
     public var holdings: [Holding]?
@@ -166,6 +162,14 @@ public struct Ledger: Codable, Equatable, Sendable {
     public var reserve = 0.0
     /// Overrides the estimate worked out from transactions.
     public var monthlySaving: Double?
+    public var budget: Budget?
+    /// Categories you chose, by transaction ID and by merchant name. A transaction's own choice wins.
+    public var sortedTxns: [String: String] = [:]
+    public var sortedNames: [String: String] = [:]
+    /// IDs of detected bills you said aren't bills.
+    public var hiddenBills: Set<String> = []
+    /// 1 added detailed categories, which older transactions have to be downloaded again to get.
+    var format = 1
     public init() {}
 
     /// Fields missing from files saved by older versions keep their defaults.
@@ -182,6 +186,13 @@ public struct Ledger: Codable, Equatable, Sendable {
         goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
         reserve = try c.decodeIfPresent(Double.self, forKey: .reserve) ?? 0
         monthlySaving = try c.decodeIfPresent(Double.self, forKey: .monthlySaving)
+        budget = try c.decodeIfPresent(Budget.self, forKey: .budget)
+        sortedTxns = try c.decodeIfPresent([String: String].self, forKey: .sortedTxns) ?? [:]
+        sortedNames = try c.decodeIfPresent([String: String].self, forKey: .sortedNames) ?? [:]
+        hiddenBills = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenBills) ?? []
+        if try c.decodeIfPresent(Int.self, forKey: .format) ?? 0 < 1 {
+            for i in items.indices { items[i].cursor = nil }
+        }
     }
 
     public mutating func apply(_ u: ItemUpdate, to itemID: String, now: Date = Date()) {
@@ -200,7 +211,9 @@ public struct Ledger: Codable, Equatable, Sendable {
         accounts += u.accounts
 
         let replaced = Set(u.upserts.map(\.id)).union(u.removedIDs)
-        transactions.removeAll { replaced.contains($0.id) || gone.contains($0.accountID) }
+        transactions.removeAll {
+            replaced.contains($0.id) || gone.contains($0.accountID) || (u.isFullHistory && oldIDs.contains($0.accountID))
+        }
         transactions += u.upserts
         transactions.sort { ($0.date, $0.id) > ($1.date, $1.id) }
 

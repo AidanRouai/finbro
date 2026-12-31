@@ -168,7 +168,7 @@ public struct PlaidClient: Sendable {
     private func syncTransactions(_ token: String, from start: String?, into u: inout ItemUpdate) async throws {
         struct R: Decodable {
             struct T: Decodable {
-                struct Category: Decodable { let primary: String? }
+                struct Category: Decodable { let primary: String?, detailed: String? }
                 let transaction_id: String, account_id: String, date: String
                 let authorized_date: String?, name: String?, merchant_name: String?
                 let amount: Double, pending: Bool?
@@ -176,7 +176,8 @@ public struct PlaidClient: Sendable {
                 var txn: Txn {
                     Txn(id: transaction_id, accountID: account_id, date: authorized_date ?? date,
                         name: merchant_name ?? name ?? "Unknown", amount: amount,
-                        category: personal_finance_category?.primary, pending: pending ?? false)
+                        category: personal_finance_category?.primary,
+                        detail: personal_finance_category?.detailed, pending: pending ?? false)
                 }
             }
             struct Removed: Decodable { let transaction_id: String }
@@ -205,6 +206,7 @@ public struct PlaidClient: Sendable {
                 u.upserts = changes.values.compactMap { $0 }
                 u.removedIDs = changes.filter { $0.value == nil }.map(\.key)
                 u.cursor = cursor.isEmpty ? nil : cursor
+                u.isFullHistory = start == nil && u.cursor != nil && !u.stillLoading
                 return
             } catch let e as PlaidError where e.code == "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" && attempt < 2 {
                 continue // Data changed mid-read: start again from the original cursor.

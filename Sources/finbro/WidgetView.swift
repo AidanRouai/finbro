@@ -1,9 +1,9 @@
 import FinbroCore
 import SwiftUI
 
-enum Tab: String, CaseIterable { case overview = "Overview", cards = "Cards", accounts = "Accounts", invest = "Invest", goals = "Goals" }
+enum Tab: String, CaseIterable { case overview = "Overview", cards = "Cards", accounts = "Accounts", invest = "Invest", budget = "Budget", goals = "Goals" }
 
-let widgetSize = CGSize(width: 370, height: 500)
+let widgetSize = CGSize(width: 380, height: 500)
 
 struct WidgetView: View {
     let model: AppModel
@@ -18,7 +18,7 @@ struct WidgetView: View {
                 Picker("View", selection: $tab) {
                     ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) }
                 }
-                .pickerStyle(.segmented).labelsHidden()
+                .pickerStyle(.segmented).controlSize(.small).labelsHidden()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         switch tab {
@@ -26,6 +26,7 @@ struct WidgetView: View {
                         case .cards: Cards(model: model)
                         case .accounts: Accounts(model: model)
                         case .invest: Invest(model: model)
+                        case .budget: BudgetTab(model: model)
                         case .goals: Goals(model: model)
                         }
                     }
@@ -189,8 +190,50 @@ struct Overview: View {
             Tile("Cards owed", s.cardDebt)
             Tile("Investments", s.investments)
         }
+        if let b = BudgetStatus(model.ledger), !b.needsPay {
+            HStack {
+                BudgetHeadline(status: b)
+                Text(b.budget.period.current).foregroundStyle(Color.muted)
+            }
+            .font(.callout)
+        }
+        Bills(model: model)
         Spending(summary: s)
         Categories(items: s.categories)
+    }
+}
+
+struct Bills: View {
+    let model: AppModel
+    @State private var showAll = false
+    var body: some View {
+        let bills = model.ledger.bills()
+        let hidden = model.ledger.hiddenBills
+        if !bills.isEmpty || !hidden.isEmpty {
+            Section(title: "Monthly bills", total: bills.reduce(0) { $0 + $1.amount }) {
+                ForEach(showAll ? bills : Array(bills.prefix(4))) { b in
+                    HStack {
+                        Row(title: b.name, detail: due(b), value: b.amount)
+                        Menu {
+                            Button("Not a Bill") { model.editPlan { $0.hiddenBills.insert(b.id) } }
+                        } label: { Image(systemName: "ellipsis") }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            .accessibilityLabel("Options for \(b.name)")
+                    }
+                }
+                HStack {
+                    if bills.count > 4 { Button(showAll ? "Show fewer" : "Show all \(bills.count)") { showAll.toggle() } }
+                    if !hidden.isEmpty, showAll || bills.count <= 4 {
+                        Button("Restore \(hidden.count) hidden") { model.editPlan { $0.hiddenBills = [] } }
+                    }
+                }
+                .controlSize(.small)
+            }
+        }
+    }
+
+    private func due(_ b: Bill) -> String {
+        b.nextDate < Day.string(Date()) ? "Expected \(shortDate(b.nextDate)), not seen yet" : "Next around \(shortDate(b.nextDate))"
     }
 }
 
@@ -318,7 +361,7 @@ struct Cards: View {
             Section(title: "Recent purchases") {
                 let ids = Set(cards.map(\.id))
                 ForEach(l.transactions.filter { ids.contains($0.accountID) }.prefix(25)) { t in
-                    Row(title: t.name, detail: [shortDate(t.date), t.pending ? "Pending" : Summary.categoryName(t.category)]
+                    Row(title: t.name, detail: [shortDate(t.date), t.pending ? "Pending" : Summary.categoryName(l.sortedCategory(t) ?? t.category)]
                         .joined(separator: " · "), value: t.amount)
                 }
             }

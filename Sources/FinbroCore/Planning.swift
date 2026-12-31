@@ -127,15 +127,10 @@ public struct Plan: Equatable, Sendable {
     static func estimateMonthly(_ l: Ledger, now: Date) -> Double? {
         let accounts = l.accounts.filter { $0.group == .cash || $0.group == .card }
         guard accounts.contains(where: { $0.group == .cash }) else { return nil }
-        let itemOf = Dictionary(accounts.map { ($0.id, $0.itemID) }, uniquingKeysWith: { a, _ in a })
-        let txns = l.transactions.filter { itemOf[$0.accountID] != nil }
+        let ids = Set(accounts.map(\.id))
+        let txns = l.transactions.filter { ids.contains($0.accountID) }
         // Only use months that every connected bank has history for.
-        var firstDay: [String: String] = [:]
-        for t in txns {
-            let item = itemOf[t.accountID]!
-            firstDay[item] = min(firstDay[item] ?? t.date, t.date)
-        }
-        guard let covered = firstDay.values.max() else { return nil }
+        guard let covered = l.historyStart else { return nil }
         let end = Day.string(Day.monthStart(now))
         guard let months = (1...3).last(where: { Day.string(Day.monthStart(now, offset: -$0)) >= covered }) else { return nil }
         let start = Day.string(Day.monthStart(now, offset: -months))

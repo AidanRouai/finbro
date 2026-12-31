@@ -114,8 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor func render(to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let model = AppModel(demo: true)
+    let over = AppModel(demo: true), unset = AppModel(demo: true)
+    over.editPlan { $0.budget?.pay = 80 }
+    unset.editPlan { $0.budget = nil }
+    let views = Tab.allCases.map { ($0.rawValue.lowercased(), model, $0) }
+        + [("budget-over", over, Tab.budget), ("budget-setup", unset, Tab.budget)]
     for look in [NSAppearance.Name.aqua, .darkAqua] {
-        for tab in Tab.allCases {
+        for (title, model, tab) in views {
             let w = NSWindow(contentRect: NSRect(origin: .zero, size: widgetSize), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: look)
             let v = NSHostingView(rootView: WidgetView(model: model, tab: tab))
@@ -124,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
             v.cacheDisplay(in: v.bounds, to: rep)
-            let name = "\(tab.rawValue.lowercased())-\(look == .aqua ? "light" : "dark").png"
+            let name = "\(title)-\(look == .aqua ? "light" : "dark").png"
             try rep.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent(name))
         }
     }

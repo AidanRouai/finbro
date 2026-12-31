@@ -42,8 +42,10 @@ extension Ledger {
         for back in 0...6 {
             let start = Day.monthStart(now, offset: -back)
             for (n, day, name, amount, category) in [(1, 0, "Payroll", -1950.0, "INCOME"), (2, 1, "Rent", 1400, "RENT_AND_UTILITIES"),
-                                                     (3, 14, "Payroll", -1950, "INCOME")] {
+                                                     (3, 14, "Payroll", -1950, "INCOME"), (4, 11, "Sample Phone Plan", 45, "RENT_AND_UTILITIES"),
+                                                     (5, 19, "Sample Music", 11.99, "ENTERTAINMENT"), (6, 7, "Sample Gym", 35, "PERSONAL_CARE")] {
                 let date = Day.string(Day.calendar.date(byAdding: .day, value: day, to: start)!)
+                if name == "Sample Gym", back < 3 { continue } // Cancelled, so it drops off.
                 if date <= Day.string(now) {
                     l.transactions.append(Txn(id: "m\(back)-\(n)", accountID: "d1", date: date, name: name, amount: amount, category: category))
                 }
@@ -55,6 +57,9 @@ extension Ledger {
                                        price: h.value / h.quantity / (1 + move), quantity: h.quantity))
         }
         l.reserve = 10000
+        l.budget = Budget(amount: 0, period: .weekly, anchor: "2024-01-01", savePercent: 0.45,
+                          limits: ["FOOD_AND_DRINK": 60, "TRANSPORTATION": 45, "GENERAL_MERCHANDISE": 80])
+        l.transactions.append(Txn(id: "v", accountID: "d1", date: Day.string(now), name: "Sample Pay App", amount: 35, category: "TRANSFER_OUT"))
         l.goals = [Goal(id: "g1", name: "New laptop", cost: 1600), Goal(id: "g2", name: "Japan trip", cost: 4500),
                    Goal(id: "g3", name: "Car down payment", cost: 8000)]
 
